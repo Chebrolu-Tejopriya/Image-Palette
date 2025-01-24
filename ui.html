@@ -1,0 +1,762 @@
+<!-- old code -->
+
+<!-- <!DOCTYPE html>
+<html>
+  <head>
+    <title>Monochromatic Palette Plugin</title>
+  </head>
+  <body>
+    <h2>Monochromatic Palette Generator</h2>
+    
+    <p>
+      <label for="imageInput">Upload Image:</label>
+      <input type="file" id="imageInput" accept="image/*">
+    </p>
+    
+    <button id="analyzeImage">Analyze Image</button>
+
+    <div id="tokenInputSection" style="display: none;">
+      <p>Enter the number of tokens:</p>
+      <input type="number" id="tokenCount" value="5" min="1">
+      <button id="generateTokens">Generate Tokens</button>
+    </div>
+
+    <div id="canvasButtonSection" style="display: none;">
+      <p>Palette ready!</p>
+      <button id="placeOnCanvas">Place on Canvas</button>
+    </div>
+
+    <script>
+      const imageInput = document.getElementById('imageInput');
+      const analyzeButton = document.getElementById('analyzeImage');
+      const tokenInputSection = document.getElementById('tokenInputSection');
+      const generateTokensButton = document.getElementById('generateTokens');
+      const canvasButtonSection = document.getElementById('canvasButtonSection');
+      const placeOnCanvasButton = document.getElementById('placeOnCanvas');
+
+      analyzeButton.onclick = () => {
+        const file = imageInput.files[0];
+        if (!file) {
+          alert('Please upload an image.');
+          return;
+        }
+
+        const reader = new FileReader();
+        reader.onload = () => {
+          const bytes = new Uint8Array(reader.result);
+          parent.postMessage({ pluginMessage: { type: 'analyze-image', imageBytes: bytes } }, '*');
+        };
+        reader.readAsArrayBuffer(file);
+      };
+
+      generateTokensButton.onclick = () => {
+        const tokenCount = parseInt(document.getElementById('tokenCount').value, 10);
+        if (tokenCount < 1) {
+          alert('Please enter a valid token count.');
+          return;
+        }
+
+        parent.postMessage({ pluginMessage: { type: 'create-tokens', numTokens: tokenCount } }, '*');
+        tokenInputSection.style.display = 'none';
+      };
+
+      placeOnCanvasButton.onclick = () => {
+        parent.postMessage({ pluginMessage: { type: 'place-on-canvas' } }, '*');
+      };
+
+      window.onmessage = (event) => {
+        const { type } = event.data.pluginMessage;
+
+        if (type === 'primary-color-extracted') {
+          tokenInputSection.style.display = 'block';
+        }
+
+        if (type === 'palette-generated') {
+          canvasButtonSection.style.display = 'block';
+        }
+      };
+    </script>
+  </body>
+</html> -->
+
+<!-- old code ends -->
+
+
+<!-- old2 start -->
+<!-- <!DOCTYPE html>
+<html>
+  <head>
+    <title>Monochromatic Palette Plugin</title>
+    <style>
+      body {
+        font-family: sans-serif;
+        padding: 20px;
+      }
+      button {
+        margin: 10px 0;
+        padding: 8px 16px;
+      }
+      #preview {
+        margin: 10px 0;
+        max-width: 200px;
+      }
+    </style>
+  </head>
+  <body>
+    <h2>Monochromatic Palette Generator</h2>
+    
+    <p>
+      <label for="imageInput">Upload Image:</label>
+      <input type="file" id="imageInput" accept="image/*">
+    </p>
+    
+    <canvas id="canvas" style="display: none;"></canvas>
+    <button id="analyzeImage">Analyze Image</button>
+
+    <div id="tokenInputSection" style="display: none;">
+      <p>Enter the number of tokens:</p>
+      <input type="number" id="tokenCount" value="5" min="1" max="10">
+      <button id="generateTokens">Generate Tokens</button>
+    </div>
+
+    <div id="canvasButtonSection" style="display: none;">
+      <p>Palette ready!</p>
+      <button id="placeOnCanvas">Place on Canvas</button>
+    </div>
+
+    <script>
+      const imageInput = document.getElementById('imageInput');
+      const analyzeButton = document.getElementById('analyzeImage');
+      const tokenInputSection = document.getElementById('tokenInputSection');
+      const generateTokensButton = document.getElementById('generateTokens');
+      const canvasButtonSection = document.getElementById('canvasButtonSection');
+      const placeOnCanvasButton = document.getElementById('placeOnCanvas');
+      const canvas = document.getElementById('canvas');
+      const ctx = canvas.getContext('2d');
+
+      function rgbToHex(r, g, b) {
+        const toHex = n => Math.round(n).toString(16).padStart(2, '0');
+        return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
+      }
+
+      function getAverageColor(ctx, canvas) {
+        const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        const data = imageData.data;
+        let r = 0, g = 0, b = 0;
+        let pixelCount = 0;
+
+        for (let i = 0; i < data.length; i += 4) {
+          // Skip transparent pixels
+          if (data[i + 3] < 127) continue;
+
+          r += data[i];
+          g += data[i + 1];
+          b += data[i + 2];
+          pixelCount++;
+        }
+
+        // Calculate average
+        r = Math.round(r / pixelCount);
+        g = Math.round(g / pixelCount);
+        b = Math.round(b / pixelCount);
+
+        return rgbToHex(r, g, b);
+      }
+
+      analyzeButton.onclick = async () => {
+        const file = imageInput.files[0];
+        if (!file) {
+          alert('Please upload an image.');
+          return;
+        }
+
+        try {
+          // Create a URL for the image file
+          const imageUrl = URL.createObjectURL(file);
+          
+          // Create an image element and wait for it to load
+          const img = new Image();
+          await new Promise((resolve, reject) => {
+            img.onload = resolve;
+            img.onerror = reject;
+            img.src = imageUrl;
+          });
+
+          // Set canvas size to match image
+          canvas.width = img.width;
+          canvas.height = img.height;
+
+          // Draw image to canvas
+          ctx.drawImage(img, 0, 0);
+
+          // Get the dominant color
+          const primaryColor = getAverageColor(ctx, canvas);
+
+          // Clean up
+          URL.revokeObjectURL(imageUrl);
+
+          // Send the primary color back to the plugin
+          parent.postMessage({ 
+            pluginMessage: { 
+              type: 'primary-color-extracted',
+              primaryColor 
+            }
+          }, '*');
+
+          // Show the token input section
+          tokenInputSection.style.display = 'block';
+        } catch (error) {
+          console.error('Error analyzing image:', error);
+          alert('Failed to analyze image. Please try again.');
+        }
+      };
+
+      generateTokensButton.onclick = () => {
+        const tokenCount = parseInt(document.getElementById('tokenCount').value, 10);
+        if (tokenCount < 1 || tokenCount > 10) {
+          alert('Please enter a valid token count (1-10).');
+          return;
+        }
+
+        parent.postMessage({ 
+          pluginMessage: { 
+            type: 'create-tokens', 
+            numTokens: tokenCount 
+          }
+        }, '*');
+      };
+
+      placeOnCanvasButton.onclick = () => {
+        parent.postMessage({ 
+          pluginMessage: { 
+            type: 'place-on-canvas' 
+          }
+        }, '*');
+      };
+
+      window.onmessage = (event) => {
+        const { type } = event.data.pluginMessage;
+
+        if (type === 'palette-generated') {
+          canvasButtonSection.style.display = 'block';
+        }
+      };
+    </script>
+  </body>
+</html> -->
+
+<!-- old2 ends -->
+
+<!-- new -->
+ <!-- <!DOCTYPE html>
+<html>
+  <head>
+    <title>Monochromatic Palette Plugin</title>
+    <style>
+      body {
+        font-family: sans-serif;
+        padding: 20px;
+      }
+      button {
+        margin: 10px 0;
+        padding: 8px 16px;
+      }
+      #preview {
+        margin: 10px 0;
+        max-width: 200px;
+      }
+    </style>
+  </head>
+  <body>
+    <h2>Monochromatic Palette Generator</h2>
+    
+    <p>
+      <label for="imageInput">Upload Image:</label>
+      <input type="file" id="imageInput" accept="image/*">
+    </p>
+    
+    <canvas id="canvas" style="display: none;"></canvas>
+    <button id="analyzeImage">Analyze Image</button>
+
+    <div id="tokenInputSection" style="display: none;">
+      <p>Enter the number of tokens:</p>
+      <input type="number" id="tokenCount" value="5" min="1" max="10">
+      <button id="generateTokens">Generate Tokens</button>
+    </div>
+
+    <div id="canvasButtonSection" style="display: none;">
+      <p>Palette ready!</p>
+      <button id="placeOnCanvas">Place on Canvas</button>
+    </div>
+
+    <script>
+      const imageInput = document.getElementById('imageInput');
+      const analyzeButton = document.getElementById('analyzeImage');
+      const tokenInputSection = document.getElementById('tokenInputSection');
+      const generateTokensButton = document.getElementById('generateTokens');
+      const canvasButtonSection = document.getElementById('canvasButtonSection');
+      const placeOnCanvasButton = document.getElementById('placeOnCanvas');
+      const canvas = document.getElementById('canvas');
+      const ctx = canvas.getContext('2d');
+
+      function rgbToHex(r, g, b) {
+        const toHex = n => Math.round(n).toString(16).padStart(2, '0');
+        return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
+      }
+
+      function getAverageColor(ctx, canvas) {
+        const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        const data = imageData.data;
+        let r = 0, g = 0, b = 0;
+        let pixelCount = 0;
+
+        for (let i = 0; i < data.length; i += 4) {
+          // Skip transparent pixels
+          if (data[i + 3] < 127) continue;
+
+          r += data[i];
+          g += data[i + 1];
+          b += data[i + 2];
+          pixelCount++;
+        }
+
+        // Calculate average
+        r = Math.round(r / pixelCount);
+        g = Math.round(g / pixelCount);
+        b = Math.round(b / pixelCount);
+
+        return rgbToHex(r, g, b);
+      }
+
+      analyzeButton.onclick = async () => {
+        const file = imageInput.files[0];
+        if (!file) {
+          alert('Please upload an image.');
+          return;
+        }
+
+        try {
+          // Create a URL for the image file
+          const imageUrl = URL.createObjectURL(file);
+          
+          // Create an image element and wait for it to load
+          const img = new Image();
+          await new Promise((resolve, reject) => {
+            img.onload = resolve;
+            img.onerror = reject;
+            img.src = imageUrl;
+          });
+
+          // Set canvas size to match image
+          canvas.width = img.width;
+          canvas.height = img.height;
+
+          // Draw image to canvas
+          ctx.drawImage(img, 0, 0);
+
+          // Get the dominant color
+          const primaryColor = getAverageColor(ctx, canvas);
+
+          // Clean up
+          URL.revokeObjectURL(imageUrl);
+
+          // Send the primary color back to the plugin
+          parent.postMessage({ 
+            pluginMessage: { 
+              type: 'primary-color-extracted',
+              primaryColor 
+            }
+          }, '*');
+
+          // Show the token input section
+          tokenInputSection.style.display = 'block';
+        } catch (error) {
+          console.error('Error analyzing image:', error);
+          alert('Failed to analyze image. Please try again.');
+        }
+      };
+
+      generateTokensButton.onclick = () => {
+        const tokenCount = parseInt(document.getElementById('tokenCount').value, 10);
+        if (tokenCount < 1 || tokenCount > 10) {
+          alert('Please enter a valid token count (1-10).');
+          return;
+        }
+
+        parent.postMessage({ 
+          pluginMessage: { 
+            type: 'create-tokens', 
+            numTokens: tokenCount 
+          }
+        }, '*');
+      };
+
+      placeOnCanvasButton.onclick = () => {
+        parent.postMessage({ 
+          pluginMessage: { 
+            type: 'place-on-canvas' 
+          }
+        }, '*');
+      };
+
+      window.onmessage = (event) => {
+        const { type } = event.data.pluginMessage;
+
+        if (type === 'palette-generated') {
+          canvasButtonSection.style.display = 'block';
+        }
+      };
+    </script>
+  </body>
+</html> -->
+<!-- new ends -->
+
+
+
+
+<!-- start -->
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>Monochromatic Palette Generator</title>
+    <style>
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      body {
+        font-family: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        padding: 20px;
+        background: #f5f5f5;
+        color: #333;
+      }
+
+      h2 {
+        font-size: 20px;
+        margin-bottom: 20px;
+        color: #1a1a1a;
+      }
+
+      .card {
+        background: white;
+        border-radius: 8px;
+        padding: 16px;
+        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+        margin-bottom: 16px;
+        transition: all 0.3s ease;
+      }
+
+      .card:hover {
+        box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+      }
+
+      .upload-section {
+        border: 2px dashed #ddd;
+        border-radius: 8px;
+        padding: 24px;
+        text-align: center;
+        cursor: pointer;
+        transition: all 0.3s ease;
+      }
+
+      .upload-section:hover {
+        border-color: #18A0FB;
+        background: rgba(24, 160, 251, 0.05);
+      }
+
+      .upload-section.drag-over {
+        border-color: #18A0FB;
+        background: rgba(24, 160, 251, 0.1);
+      }
+
+      .upload-icon {
+        font-size: 24px;
+        color: #18A0FB;
+        margin-bottom: 12px;
+      }
+
+      button {
+        background: #18A0FB;
+        color: white;
+        border: none;
+        border-radius: 6px;
+        padding: 8px 16px;
+        font-size: 14px;
+        cursor: pointer;
+        transition: background 0.3s ease;
+        width: 100%;
+        margin-top: 12px;
+      }
+
+      button:hover {
+        background: #0F8AE0;
+      }
+
+      button:disabled {
+        background: #CCCCCC;
+        cursor: not-allowed;
+      }
+
+      .token-section {
+        margin-top: 20px;
+      }
+
+      .token-controls {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin-bottom: 16px;
+      }
+
+      .token-input {
+        flex: 1;
+        padding: 8px;
+        border: 1px solid #ddd;
+        border-radius: 6px;
+        font-size: 14px;
+      }
+
+      .color-preview {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+        margin-top: 16px;
+      }
+
+      .color-swatch {
+        width: 40px;
+        height: 40px;
+        border-radius: 6px;
+        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        transition: transform 0.3s ease;
+      }
+
+      .color-swatch:hover {
+        transform: scale(1.1);
+      }
+
+      .section-label {
+        font-size: 14px;
+        color: #666;
+        margin-bottom: 8px;
+      }
+
+      .hidden {
+        display: none;
+      }
+
+      .progress {
+        width: 100%;
+        height: 4px;
+        background: #eee;
+        border-radius: 2px;
+        overflow: hidden;
+        margin-top: 12px;
+      }
+
+      .progress-bar {
+        width: 0%;
+        height: 100%;
+        background: #18A0FB;
+        transition: width 0.3s ease;
+      }
+
+      #imagePreview {
+        max-width: 100%;
+        height: auto;
+        border-radius: 6px;
+        margin-top: 12px;
+        display: none;
+      }
+    </style>
+  </head>
+  <body>
+    <h2>Monochromatic Palette</h2>
+
+    <div class="card">
+      <div id="uploadSection" class="upload-section">
+        <div class="upload-icon">↑</div>
+        <p>Click or drag image here</p>
+        <input type="file" id="imageInput" accept="image/*" style="display: none;">
+      </div>
+      <img id="imagePreview" alt="Preview">
+      <div class="progress hidden" id="progressBar">
+        <div class="progress-bar"></div>
+      </div>
+    </div>
+
+    <div id="tokenInputSection" class="card hidden">
+      <p class="section-label">Color Variations</p>
+      <div class="token-controls">
+        <input type="number" id="tokenCount" class="token-input" value="7" min="3" max="10" step="1">
+        <button id="generateTokens">Generate</button>
+      </div>
+      <div class="color-preview" id="colorPreview"></div>
+    </div>
+
+    <div id="canvasButtonSection" class="card hidden">
+      <p class="section-label">Ready to place on canvas</p>
+      <button id="placeOnCanvas">Place on Canvas</button>
+    </div>
+
+    <script>
+      const imageInput = document.getElementById('imageInput');
+      const uploadSection = document.getElementById('uploadSection');
+      const imagePreview = document.getElementById('imagePreview');
+      const tokenInputSection = document.getElementById('tokenInputSection');
+      const generateTokensButton = document.getElementById('generateTokens');
+      const canvasButtonSection = document.getElementById('canvasButtonSection');
+      const placeOnCanvasButton = document.getElementById('placeOnCanvas');
+      const progressBar = document.getElementById('progressBar');
+      const colorPreview = document.getElementById('colorPreview');
+      const canvas = document.createElement('canvas');
+      const ctx = canvas.getContext('2d');
+
+      // Drag and drop handling
+      uploadSection.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        uploadSection.classList.add('drag-over');
+      });
+
+      uploadSection.addEventListener('dragleave', () => {
+        uploadSection.classList.remove('drag-over');
+      });
+
+      uploadSection.addEventListener('drop', (e) => {
+        e.preventDefault();
+        uploadSection.classList.remove('drag-over');
+        const file = e.dataTransfer.files[0];
+        if (file && file.type.startsWith('image/')) {
+          handleImageUpload(file);
+        }
+      });
+
+      uploadSection.addEventListener('click', () => {
+        imageInput.click();
+      });
+
+      imageInput.addEventListener('change', () => {
+        const file = imageInput.files[0];
+        if (file) {
+          handleImageUpload(file);
+        }
+      });
+
+      function handleImageUpload(file) {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          imagePreview.src = e.target.result;
+          imagePreview.style.display = 'block';
+          progressBar.classList.remove('hidden');
+          animateProgress();
+          analyzeImage(file);
+        };
+        reader.readAsDataURL(file);
+      }
+
+      function animateProgress() {
+        const bar = progressBar.querySelector('.progress-bar');
+        bar.style.width = '0%';
+        setTimeout(() => {
+          bar.style.width = '100%';
+        }, 100);
+      }
+
+      function rgbToHex(r, g, b) {
+        const toHex = n => Math.round(n).toString(16).padStart(2, '0');
+        return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
+      }
+
+      function getAverageColor(ctx, canvas) {
+        const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        const data = imageData.data;
+        let r = 0, g = 0, b = 0;
+        let pixelCount = 0;
+
+        for (let i = 0; i < data.length; i += 4) {
+          if (data[i + 3] < 127) continue;
+          r += data[i];
+          g += data[i + 1];
+          b += data[i + 2];
+          pixelCount++;
+        }
+
+        r = Math.round(r / pixelCount);
+        g = Math.round(g / pixelCount);
+        b = Math.round(b / pixelCount);
+
+        return rgbToHex(r, g, b);
+      }
+
+      async function analyzeImage(file) {
+        try {
+          const img = new Image();
+          img.onload = () => {
+            canvas.width = img.width;
+            canvas.height = img.height;
+            ctx.drawImage(img, 0, 0);
+            
+            const primaryColor = getAverageColor(ctx, canvas);
+            parent.postMessage({ 
+              pluginMessage: { 
+                type: 'primary-color-extracted',
+                primaryColor 
+              }
+            }, '*');
+
+            progressBar.classList.add('hidden');
+            tokenInputSection.classList.remove('hidden');
+            updateColorPreview(primaryColor);
+          };
+          img.src = URL.createObjectURL(file);
+        } catch (error) {
+          console.error('Error analyzing image:', error);
+          alert('Failed to analyze image. Please try again.');
+        }
+      }
+
+      function updateColorPreview(color) {
+        colorPreview.innerHTML = '';
+        const swatch = document.createElement('div');
+        swatch.className = 'color-swatch';
+        swatch.style.backgroundColor = color;
+        colorPreview.appendChild(swatch);
+      }
+
+      generateTokensButton.onclick = () => {
+        const tokenCount = parseInt(document.getElementById('tokenCount').value, 10);
+        if (tokenCount < 3 || tokenCount > 10) {
+          alert('Please enter a valid number of tokens (3-10).');
+          return;
+        }
+
+        parent.postMessage({ 
+          pluginMessage: { 
+            type: 'create-tokens', 
+            numTokens: tokenCount 
+          }
+        }, '*');
+      };
+
+      placeOnCanvasButton.onclick = () => {
+        parent.postMessage({ 
+          pluginMessage: { 
+            type: 'place-on-canvas' 
+          }
+        }, '*');
+      };
+
+      window.onmessage = (event) => {
+        const { type, palette } = event.data.pluginMessage;
+
+        if (type === 'palette-generated') {
+          canvasButtonSection.classList.remove('hidden');
+          updateColorPreview(palette);
+        }
+      };
+    </script>
+  </body>
+</html>
+ <!-- end -->
